@@ -48,6 +48,34 @@ footer{margin-top:3.8cqw;border-top:1px solid #ddd;padding-top:16px;font-size:12
 .linkbox{font:14px monospace;margin-top:6px}
 .bonus-tag{display:inline-block;border:1px solid #111;border-radius:50px;padding:3px 10px;background:var(--a);color:#111}
 @media(max-width:760px){.bonusgrid{grid-template-columns:1fr}.bonusbar{padding:16px;box-shadow:3px 3px #111}.bonusbar .btn{width:100%}}
+dialog.sa-entry{width:min(560px,96%)}
+dialog.sa-entry::backdrop{background:#1514128c;backdrop-filter:blur(9px)}
+.entry h2{margin-top:12px}
+.estep{border:2px solid #121212;border-radius:16px;padding:14px 16px 16px;margin-top:14px;background:#fff}
+.estep.locked{border-style:dashed;border-color:#9a9a96;background:#fffef9}
+.estep.ready{box-shadow:4px 4px #111;background:#fffbe6}
+.estep.done{background:#f4f4f0}
+.estep-h{display:flex;align-items:center;gap:10px}
+.estep-h span{flex:none;width:26px;height:26px;border-radius:50%;border:1px solid #111;display:grid;place-items:center;font:12px monospace;background:#fff}
+.estep.done .estep-h span{background:#141414;color:#fff}
+.estep-h b{font-size:18px;letter-spacing:-.035em}
+.estep-h em{margin-left:auto;font:12px monospace;font-style:normal;border:1px solid #111;border-radius:50px;padding:3px 9px;background:#fff}
+.estep-h em.req{background:var(--a)}
+.estep p{margin:8px 0 12px;font-size:14px}
+.estep .btn.big{font-size:16px;padding:13px 20px}
+.estep .donebtn{background:#fff;color:#141414;border:2px solid #141414;pointer-events:none}
+.boosts{list-style:none;margin:10px 0 14px;padding:0;display:grid;gap:8px}
+.boosts li{display:flex;gap:10px;align-items:baseline;font-size:15px}
+.boosts li b{flex:none;border:1px solid #111;border-radius:50px;padding:2px 10px;background:var(--a);font-size:14px}
+.boosts li span{color:#3a3a38}
+.estep.locked .boosts li b{background:#f1efe4}
+#saCopyBoost{width:100%}
+#saCopyBoost:disabled,.enterlink:disabled{opacity:.45;cursor:not-allowed}
+.enterlink{display:block;margin:12px auto 0;background:none;border:0;padding:4px 6px;font-size:15px;font-weight:600;text-decoration:underline;text-underline-offset:3px;color:#141414}
+.enterlink:hover{filter:none}
+.estep-note{margin:8px 0 0!important;text-align:center;font:12px monospace!important;color:#626261}
+.entry .gate-foot{margin-bottom:0}
+@media(max-width:760px){.estep{padding:12px 13px 14px}.estep .btn.big{width:100%;font-size:15px;padding:12px 14px}.boosts li{flex-wrap:wrap;gap:6px}}
 
 </style>
 <header><svg width="35" height="35" viewBox="0 0 42 42"><path fill="#4071ff" d="M4 5Q3 2 7 4L34 20Q36 23 25 25L30 33L22 38L17 29Q6 39 6 32Z"/><path stroke="#4071ff" stroke-width="3" d="M30 8L32 2M34 12L39 7M36 16L42 15"/><g fill="white"><ellipse cx="14" cy="21" rx="3" ry="5"/><ellipse cx="22" cy="19" rx="3" ry="5"/></g><path stroke="#4071ff" stroke-width="3" d="M15 17V21M23 15V19"/></svg><strong>Soft Agency</strong><b id=score></b><button id=help onclick="guide()">Skill Guide</button><button id=my onclick="card()">My card ↗</button></header>
@@ -129,19 +157,21 @@ share.onclick=()=>window.open('https://twitter.com/intent/tweet?text='+encodeURI
 file.onchange=async()=>{try{let s=JSON.parse(await file.files[0].text());if(typeof s.name!='string'||!Array.isArray(s.n)||s.n.length!==8||s.n.some((v,i)=>!Number.isInteger(v)||v<0||v>paths[i].units.length*5)||!s.notes||typeof s.notes!='object'||Object.values(s.notes).some(x=>typeof x!='string'))throw Error();if(confirm('Replace your current progress with this save?')){state=s;save();render()}}catch{alert('Invalid save file')}file.value=''}
 
 /* ===== Soft Agency gates: follow @softagencyxyz + bonus skills via Copy Link ===== */
-const SA_FOLLOW_KEY='softagency_followed_v1',SA_COPY_KEY='softagency_copylink_v1',SA_BONUS_KEY='softagency_bonus_v1'
+const SA_FOLLOW_KEY='softagency_followed_v1',SA_COPY_KEY='softagency_copylink_v1',SA_BONUS_KEY='softagency_bonus_v1',SA_BOOST_KEY='softagency_boost_v1'
 const SA_FOLLOW_URL='https://x.com/intent/follow?screen_name=softagencyxyz'
 function saGet(k){try{return localStorage.getItem(k)}catch{return null}}
 function saSet(k,v){try{localStorage.setItem(k,v)}catch{}}
 function saFollowed(){return saGet(SA_FOLLOW_KEY)==='1'}
 function saCopied(){return saGet(SA_COPY_KEY)==='1'}
+function saBoost(){return saGet(SA_BOOST_KEY)==='1'}
 let bonusState={done:{},notes:{}}
 try{let b=JSON.parse(saGet(SA_BONUS_KEY));if(b&&typeof b==='object'){bonusState.done=b.done&&typeof b.done==='object'?b.done:{};bonusState.notes=b.notes&&typeof b.notes==='object'?b.notes:{}}}catch{}
 function saveBonus(){saSet(SA_BONUS_KEY,JSON.stringify(bonusState))}
 function bonusCount(i){let c=0;if(i===undefined){for(let k in bonusState.done)if(bonusState.done[k])c++}else{for(let b=0;b<2;b++)if(bonusState.done[i+'-'+b])c++}return c}
-function xp(){return 20*total()+50*bonusCount()}
+function xp(){return 20*total()+50*bonusCount()+(saBoost()?100:0)}
 function level(){return 1+Math.floor(xp()/100)}
 function siteLink(){return window.location.origin+window.location.pathname}
+if(saCopied()&&!saBoost())saSet(SA_BOOST_KEY,'1')
 
 const bonus=[
 [
@@ -186,8 +216,8 @@ drawMap=function(){
 saDrawMap()
 let i=current,copied=saCopied(),bc=bonusCount(i)
 let bar=copied
-?'<div class="bonusbar done"><div><small>BONUS SKILLS · UNLOCKED</small><strong>Master quests are open. +50 XP each.</strong><p>'+bc+' / 2 bonus skills completed on this path · '+bonusCount()+' / 16 across all characters</p></div></div>'
-:'<div class="bonusbar"><div><small>BONUS SKILLS · LOCKED</small><strong>2 master quests hiding behind one copied link.</strong><p>Copy the site link, send it to one person who needs a skill tree, and both unlock on every character. +50 XP each.</p></div><button class=btn onclick="copySiteLink(this)">Copy site link ↗</button></div>'
+?'<div class="bonusbar done"><div><small>BONUS SKILLS · UNLOCKED</small><strong>Master quests are open. +50 XP each'+(saBoost()?' · +100 XP starter boost':'')+'.</strong><p>'+bc+' / 2 bonus skills completed on this path · '+bonusCount()+' / 16 across all characters</p></div></div>'
+:'<div class="bonusbar"><div><small>BONUS SKILLS · LOCKED</small><strong>2 master quests hiding behind one copied link.</strong><p>Copy the site link, send it to one person who needs a skill tree: +100 XP starter boost and both unlock on every character, +50 XP each.</p></div><button class=btn onclick="copySiteLink(this)">Copy site link ↗</button></div>'
 let nodes='<div class=bonusgrid>'+bonus[i].map((q,b)=>{
 let done=!!bonusState.done[i+'-'+b]
 let locked=!copied
@@ -203,10 +233,14 @@ async function copySiteLink(btn){
 let url=siteLink(),ok=false
 try{await navigator.clipboard.writeText(url);ok=true}catch{}
 if(!ok){try{let ta=document.createElement('textarea');ta.value=url;ta.setAttribute('readonly','');ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();ok=document.execCommand('copy');ta.remove()}catch{}}
+let hadBoost=saBoost()
 saSet(SA_COPY_KEY,'1')
+saSet(SA_BOOST_KEY,'1')
 if(btn)btn.textContent=ok?'Link copied ✓':'Copy this link ↓'
 if(panel.open&&panel.querySelector('#saLink')&&!ok){let el=panel.querySelector('#saLink');el.hidden=false;el.value=url;el.select()}
-let msg=ok?'Link copied! Bonus skills unlocked':'Bonus skills unlocked. Copy the link below'
+let gain=hadBoost?'Bonus skills unlocked':'Bonus skills unlocked · +100 XP starter boost'
+let msg=ok?'Link copied! '+gain:gain+'. Copy the link below'
+metrics()
 toast.style.display='block';toast.textContent=msg
 clearTimeout(timer);timer=setTimeout(()=>{toast.textContent='';toast.style.display=''},2400)
 if(screenMode==='map')drawMap()
@@ -215,7 +249,7 @@ if(panel.open&&panel.dataset.sa==='bonuslock'){let i=+panel.dataset.i,b=+panel.d
 
 function bonusLockModal(i,b){
 let q=bonus[i][b]
-show('<div class="gate"><span class=gate-kicker>BONUS SKILL · LOCKED</span><h2>'+q.title+'</h2><p>'+q.act+'. Master quests open when you copy the site link. One link, all 16 bonus skills, every character.</p><div class=row><button class="btn big" onclick="copySiteLink(this)">Copy site link</button><button onclick="branch('+i+')">← Path</button></div><input class=linkbox id=saLink readonly aria-label="Site link" hidden><p class=gate-foot>+50 XP per bonus skill · unlocked on this device</p></div>',paths[i].c)
+show('<div class="gate"><span class=gate-kicker>BONUS SKILL · LOCKED</span><h2>'+q.title+'</h2><p>'+q.act+'. Master quests open when you copy the site link. One link, +100 XP starter boost and all 16 bonus skills, every character.</p><div class=row><button class="btn big" onclick="copySiteLink(this)">Copy site link</button><button onclick="branch('+i+')">← Path</button></div><input class=linkbox id=saLink readonly aria-label="Site link" hidden><p class=gate-foot>+50 XP per bonus skill · unlocked on this device</p></div>',paths[i].c)
 panel.dataset.sa='bonuslock';panel.dataset.i=i;panel.dataset.b=b
 }
 
@@ -259,11 +293,63 @@ let left=Math.max(0,deadline-Date.now())
 let fill=document.querySelector('#saFill');if(fill)fill.style.width=((5000-left)/50)+'%'
 let s=Math.ceil(left/1000),t=document.querySelector('#saWaitText')
 if(t){let m=left<=0?'Follow confirmed. Unlocking...':'Verifying your follow in '+s+(s===1?' second...':' seconds...');if(t.textContent!==m)t.textContent=m}
-if(left<=0){clearInterval(saTimer);saTimer=null;saSet(SA_FOLLOW_KEY,'1');let next=saPending;saPending=null;panel.close();if(screenMode==='map')drawMap();if(next)next();toast.style.display='block';toast.textContent='Unlocked. All quests are open';clearTimeout(timer);timer=setTimeout(()=>{toast.textContent='';toast.style.display=''},2200)}
+if(left<=0){clearInterval(saTimer);saTimer=null;saSet(SA_FOLLOW_KEY,'1');if(panel.dataset.sa==='entry'){entryFollowDone();return}let next=saPending;saPending=null;panel.close();if(screenMode==='map')drawMap();if(next)next();toast.style.display='block';toast.textContent='Unlocked. All quests are open';clearTimeout(timer);timer=setTimeout(()=>{toast.textContent='';toast.style.display=''},2200)}
 }
 saTimer=setInterval(tick,50);tick()
 }
 panel.addEventListener('close',()=>{if(saTimer!==null){clearInterval(saTimer);saTimer=null}})
+
+let saEntryLock=false
+function entryModal(){
+saEntryLock=true
+if(panel.open)panel.close()
+show('<div class="gate entry"><span class=gate-kicker>FOLLOW REQUIRED · BOOST OPTIONAL</span><h2>Follow to enter.<br>Copy link for boosts.</h2><p>The AI Skill Tree opens after one follow of @softagencyxyz. Copying the site link is optional and gives you a head start.</p>'
++'<div class=estep id=saStep1><div class=estep-h><span>1</span><b>Follow @softagencyxyz</b><em class=req>Required</em></div><p>X opens in a new tab. Come back here, we check for a few seconds, no screenshots.</p><a class="btn big" id=saFollow href="'+SA_FOLLOW_URL+'" target="_blank" rel="noopener">Follow @softagencyxyz ↗</a><div class=gate-wait id=saWait hidden><p id=saWaitText role=status aria-live=polite>Verifying your follow...</p><div class=gate-track><div class=gate-fill id=saFill></div></div></div></div>'
++'<div class="estep locked" id=saStep2><div class=estep-h><span>2</span><b>Copy link for boosts</b><em>Optional</em></div><ul class=boosts><li><b>+100 XP</b><span>starter boost, straight to LV 02</span></li><li><b>16 bonus skills</b><span>unlocked on all 8 characters, +50 XP each</span></li></ul><button class="btn big" id=saCopyBoost disabled>Copy site link for +100 XP &amp; 16 bonus skills ↗</button><input class=linkbox id=saLink readonly aria-label="Site link" hidden><button class=enterlink id=saEnter disabled>Enter site without boost →</button><p class=estep-note id=saStep2Note>Unlocks after step 1.</p></div>'
++'<p class=gate-foot>No payment, no account. Progress stays on this device.</p></div>','#ffe361')
+panel.dataset.sa='entry'
+panel.classList.add('sa-entry')
+let close=panel.querySelector('.close');if(close)close.remove()
+let orb=panel.querySelector('.orb');if(orb)orb.remove()
+let btn=document.querySelector('#saFollow')
+btn.addEventListener('click',startFollowCheck)
+btn.addEventListener('auxclick',e=>{if(e.button===1)startFollowCheck()})
+document.querySelector('#saCopyBoost').onclick=entryCopyBoost
+document.querySelector('#saEnter').onclick=entryEnter
+}
+function entryFollowDone(){
+let s1=document.querySelector('#saStep1'),s2=document.querySelector('#saStep2')
+if(s1){s1.classList.add('done');let b=s1.querySelector('#saFollow');if(b){b.removeAttribute('href');b.textContent='Following @softagencyxyz ✓';b.classList.add('donebtn')}
+let t=document.querySelector('#saWaitText');if(t)t.textContent='Follow confirmed. Step 2 is open.'
+let f=document.querySelector('#saFill');if(f)f.style.width='100%'}
+if(s2){s2.classList.remove('locked');s2.classList.add('ready')
+document.querySelector('#saCopyBoost').disabled=false
+document.querySelector('#saEnter').disabled=false
+document.querySelector('#saStep2Note').textContent='Optional. Pick the boost or enter without it.'}
+}
+async function entryCopyBoost(){
+if(!saFollowed())return
+let btn=document.querySelector('#saCopyBoost')
+await copySiteLink(btn)
+saEntryLock=false
+panel.classList.remove('sa-entry')
+panel.close()
+metrics()
+if(screenMode==='map')drawMap()
+toast.style.display='block';toast.textContent='Boost on: +100 XP · 16 bonus skills unlocked · LV '+String(level()).padStart(2,'0')
+clearTimeout(timer);timer=setTimeout(()=>{toast.textContent='';toast.style.display=''},2800)
+}
+function entryEnter(){
+if(!saFollowed())return
+saEntryLock=false
+panel.classList.remove('sa-entry')
+panel.close()
+metrics()
+}
+function entryLocked(){return saEntryLock&&panel.dataset.sa==='entry'}
+panel.addEventListener('cancel',e=>{if(entryLocked()||(!saFollowed()&&panel.dataset.sa==='gate'))e.preventDefault()})
+panel.addEventListener('close',()=>{if(saEntryLock){setTimeout(()=>{if(saEntryLock&&!panel.open)entryModal()},0)}})
+
 
 const saQuest=quest
 quest=function(i,b){
@@ -291,5 +377,6 @@ let oldShare=share.onclick
 share.onclick=()=>window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent('Level '+level()+' on the AI Skill Tree by @softagencyxyz, '+total()+'/300 quests completed'),'_blank','noopener')
 }
 render()
+if(!saFollowed())entryModal()
 
 </script></html>
